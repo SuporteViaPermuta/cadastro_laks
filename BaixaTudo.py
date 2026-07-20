@@ -94,8 +94,10 @@ def BaixaTudo(
 
 
     navegador.get(link)
-    sleep(1)  # É recomendável evitar sleeps fixos e usar o WebDriverWait quando possível
-    navegador.find_element(By.NAME, "usu_login").send_keys(Acesso)
+    campo_login = WebDriverWait(navegador, 20).until(
+        EC.presence_of_element_located((By.CSS_SELECTOR, 'input[data-original-name="usu_login"]'))
+    )
+    campo_login.send_keys(Acesso)
     sleep(1)
     #  navegador.find_element(By.NAME, "usu_senha").send_keys("123456")
     navegador.find_element(By.CSS_SELECTOR, 'input[data-original-name="usu_senha"]').send_keys("123456")
