@@ -1,0 +1,15 @@
+[Unit]
+Description=Servidor Flask automático
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /root/automations/cadastro_laks/appOFF.py
+WorkingDirectory=/root/automations/cadastro_laks
+Restart=always
+User=root
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
