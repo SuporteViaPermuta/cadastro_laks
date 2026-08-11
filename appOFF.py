@@ -14,19 +14,15 @@ def webhook():
     args_filtrados = {k: v for k, v in data.items() if k in valid_keys}
 
     # Chamando a função
-    BaixaTudo(**args_filtrados)
-    # BaixaTudo(data['cpf_ou_cnpj'],)
+    resultado = BaixaTudo(**args_filtrados)
 
+    # Propaga o resultado real do cadastro. O site LAKS retorna um toast que é a
+    # única fonte confiável de sucesso/erro; BaixaTudo devolve {"sucesso", "mensagem"}.
+    if isinstance(resultado, dict) and resultado.get("sucesso"):
+        return jsonify({"status": "ok", "mensagem": resultado.get("mensagem")}), 200
 
-    # 2) (Opcional) Validar assinatura se o provider enviar um header HMAC
-    # signature = request.headers.get("X-Signature")
-    # validar_signature(data, signature)
-
-    # 3) Processar o evento
-    # -- ex: if data["event"] == "order.created": ...
-
-    # 4) Retornar resposta
-    return jsonify({"status": "ok"}), 200
+    mensagem = resultado.get("mensagem") if isinstance(resultado, dict) else "Falha ao cadastrar (sem mensagem do site)."
+    return jsonify({"status": "erro", "mensagem": mensagem}), 422
 
 if __name__ == "__main__":
     # roda em 0.0.0.0 para ficar acessível externamente

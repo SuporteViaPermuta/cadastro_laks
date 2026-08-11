@@ -194,73 +194,82 @@ def BaixaTudo(
         # Define Bairro:
         Text(navegador=navegador, label="Bairro", text=bairro); sleep(0.5)
 
+    # Verificação extra: mesmo quando o CEP é válido, o autopreenchimento pode
+    # deixar algum campo de endereço em branco. Lê cada campo e, se estiver
+    # faltando, preenche com o respectivo dado recebido no parâmetro da função.
+
+    # Estado (dropdown):
+    estado_atual = navegador.find_element(By.XPATH, "//label[contains(text(), 'Estado')]") \
+        .find_element(By.XPATH, "./following-sibling::div[contains(@class, 'react-select-container')]").text
+    if estado and estado_atual.strip() in ('', 'Selecione'):
+        Dropdown(navegador=navegador, label="Estado", desiredOption=estado); sleep(0.5)
+
+    # Cidade (dropdown):
+    cidade_atual = navegador.find_element(By.XPATH, "//label[contains(text(), 'Cidade')]") \
+        .find_element(By.XPATH, "./following-sibling::div[contains(@class, 'react-select-container')]").text
+    if cidade and cidade_atual.strip() in ('', 'Selecione'):
+        Dropdown(navegador=navegador, label="Cidade", desiredOption=cidade); sleep(0.5)
+
+    # Logradouro (input de texto):
+    logradouro_atual = navegador.find_element(By.XPATH, "//label[contains(text(), 'Logradouro')]") \
+        .find_element(By.XPATH, "./following-sibling::input").get_attribute("value")
+    if logradouro and not (logradouro_atual or "").strip():
+        Text(navegador=navegador, label="Logradouro", text=logradouro); sleep(0.5)
+
+    # Bairro (input de texto):
+    bairro_atual = navegador.find_element(By.XPATH, "//label[contains(text(), 'Bairro')]") \
+        .find_element(By.XPATH, "./following-sibling::input").get_attribute("value")
+    if bairro and not (bairro_atual or "").strip():
+        Text(navegador=navegador, label="Bairro", text=bairro); sleep(0.5)
+
     # # Define Número:
     # Text(navegador=navegador, label="Número", text=numero); sleep(0.5)
 
     # # Define Complemento:
     # Text(navegador=navegador, label="Complemento", text=complemento); sleep(0.5)
 
-    # Clica em botao_salvar
-    botao_salvar = navegador.find_element(By.XPATH, "//button[text()=' Salvar']")
-    # botao_salvar = navegador.find_element(By.XPATH, "//button[contains(text(), 'Salvar')]"); sleep(0.5)
-    # botao_salvar.click() #descomentar
-
-    # navegador.execute_script("alert('Este é um alerta do Selenium!');"); sleep(5)
-    # navegador.switch_to.alert.accept()
-
-
-
-    ## ENCERRAMENTO:
-    ''''''
+    ## ENCERRAMENTO: clica em Salvar e captura a mensagem (toast) que o site retorna.
+    # O texto do toast (ex.: "Dados inseridos." ou "O CNPJ/CPF já existe na base,
+    # favor alterar.") é a única fonte confiável de sucesso/erro - o HTTP 200 do
+    # Flask sozinho não diz se o cadastro foi aceito.
+    mensagem = ""
     try:
-        botao_salvar = WebDriverWait(navegador, 15).until(EC.element_to_be_clickable((By.XPATH, "//button[normalize-space()='Salvar']")))
-        
-        botao_salvar.click()#Try antecipado
-        resultado = WebDriverWait(navegador, 10).until(EC.presence_of_element_located((By.CSS_SELECTOR, "div[data-notify='container']")))
-        print(resultado.text) # MSG de confirmação
-
-    except Exception as e:
         try:
-            ''''''
-            WebDriverWait(navegador, 10).until(EC.visibility_of_element_located((By.ID, "ModalFormAssociado")))
-            ''''''
-            fechar_modal = WebDriverWait(navegador, 10).until(EC.element_to_be_clickable((By.CSS_SELECTOR, "#ModalFormAssociado button[data-dismiss='modal']")))
-            fechar_modal.click(); sleep(2) # Aqui tb deve dar erro
-            print("Modal fechado")
-            # navegador.execute_script("alert('Modal fechado');"); sleep(5)
-            # navegador.switch_to.alert.accept()
-            
+            botao_salvar = WebDriverWait(navegador, 15).until(
+                EC.element_to_be_clickable((By.XPATH, "//button[normalize-space()='Salvar']"))
+            )
+            botao_salvar.click()
+            resultado = WebDriverWait(navegador, 10).until(
+                EC.presence_of_element_located((By.CSS_SELECTOR, "div[data-notify='container']"))
+            )
+            mensagem = resultado.text.strip()
 
+        except Exception:
+            # Fallback: se o toast não apareceu, tenta fechar o modal, reabrir o
+            # formulário e salvar de novo, capturando a mensagem que vier.
+            fechar_modal = WebDriverWait(navegador, 10).until(
+                EC.element_to_be_clickable((By.CSS_SELECTOR, "#ModalFormAssociado button[data-dismiss='modal']"))
+            )
+            fechar_modal.click(); sleep(2)
             WebDriverWait(navegador, 100).until(EC.invisibility_of_element_located((By.CLASS_NAME, "loading-backdrop"))); sleep(0.5)
+            navegador.find_element(By.XPATH, "//button[text()='cadastrar associado']").click(); sleep(1)
+            navegador.find_element(By.XPATH, "//button[text()=' Salvar']").click()
+            resultado = WebDriverWait(navegador, 10).until(
+                EC.presence_of_element_located((By.CSS_SELECTOR, "div[data-notify='container']"))
+            )
+            mensagem = resultado.text.strip()
+    finally:
+        sleep(2)
+        navegador.quit()
+        sleep(1)
 
-            # Clicka no Botão de Cadastrar..
-            button_cadastrar_associado = navegador.find_element(By.XPATH, "//button[text()='cadastrar associado']")
-            button_cadastrar_associado.click(); sleep(1)
+    # Classifica a partir da mensagem do site. Só é sucesso se o toast confirmar
+    # a inserção; qualquer outra coisa (CNPJ duplicado, campo obrigatório, etc.)
+    # é tratada como falha e a mensagem volta para o webhook.
+    sucesso = any(p in mensagem.lower() for p in ("dados inseridos", "sucesso", "inserid"))
+    print(f"[BaixaTudo] sucesso={sucesso} | mensagem={mensagem!r}", flush=True)
 
-
-            ## Não precisa de outro try pra apertar o botão novamente, caso ele n for, cai na exeção abaixa q deve retornar ao webhook o error!
-            botao_salvar = navegador.find_element(By.XPATH, "//button[text()=' Salvar']")
-            botao_salvar.click() #descomentar
-
-            # REDUNDANTE MAS É ISSO Q DEVE ACONTECER
-            resultado = WebDriverWait(navegador, 10).until(EC.presence_of_element_located((By.CSS_SELECTOR, "div[data-notify='container']")))
-            print(resultado.text) # MSG de confirmação
-
-            
-        except Exception as e:
-            print("Erro apos tentar fechar o modal:", e) #se quebrar aqui retornar erro!!!!! pra quebrar o webhook!
-            navegador.execute_script("alert('Erro TRY 2 return da falha!');"); sleep(5)
-            navegador.switch_to.alert.accept()
-            navegador.quit()
-            # forçar o erro:
-            print(resultado.forcarerro.gg.aqui_ja_era_muito)
-
-    ''''''
-    # navegador.execute_script("alert('ZERO FALHAS!');"); sleep(5)
-    # navegador.switch_to.alert.accept()
-    sleep(5)
-    navegador.quit()
-    sleep(1)
+    return {"sucesso": sucesso, "mensagem": mensagem or "Nenhuma mensagem retornada pelo site."}
 
 
 # CHAMADA:
