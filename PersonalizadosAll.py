@@ -150,7 +150,8 @@ def PreencheLogo(navegador, url):
 
     print("Gemeines")
 
-    file_input = navegador.find_element(By.CSS_SELECTOR, "div.dropContainter input[type='file']")
+    # Layout novo (div.vp-drop) com fallback para o antigo (div.dropContainter).
+    file_input = navegador.find_element(By.CSS_SELECTOR, "div.vp-drop input[type='file'], div.dropContainter input[type='file']")
 
     processar_imagem(os.path.abspath(caminho_arquivo), os.path.abspath(caminho_arquivo))
     file_input.send_keys(os.path.abspath(caminho_arquivo))
@@ -158,8 +159,10 @@ def PreencheLogo(navegador, url):
     # Wait for Cropper
     WebDriverWait(navegador, 100).until(EC.visibility_of_element_located((By.CSS_SELECTOR, ".cropper-container"))); sleep(0.5)
 
-    botao_continuar = navegador.find_element(By.XPATH, "//button[contains(text(), ' Confirmar')]")
-    botao_continuar.click()
+    botao_continuar = WebDriverWait(navegador, 15).until(
+        EC.element_to_be_clickable((By.XPATH, "//button[normalize-space()='Confirmar']"))
+    )
+    botao_continuar.click(); sleep(1)
 
 # PreencheLogo("","https://prod-files-secure.s3.us-west-2.amazonaws.com/36836fd5-9cd8-8151-b581-00035c90b677/a9cbf016-27e4-4f2c-8e4c-143d1c40c9a8/Logo_WHY.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4664NR7CL2O%2F20250721%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20250721T173617Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEML%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIGqqzcwHm0yWC%2BJfSjtf7gpQ895GCUPsn%2B9Me4LsoCZWAiBEwVVRGVxnGEQlivLlXPhbbaOZMwVST4kpuFdJLdn5vyqIBAjb%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F8BEAAaDDYzNzQyMzE4MzgwNSIMgkryFMnDRcsPNT68KtwDEthdJsGyIGDX1LwT0Y47DaBaaQC6uqFAGLedvGylP7Y4p4o%2F%2BX9573%2BXXDHib3nTE8jSIT9ccl5bFadq16KxQRjL2HVkxxI8R%2BnJur7iri1PQbEirPY043UK9LH99B9i8f18e6BaU56tob%2BBmyyGzckXbHYHyg6UAMTExRxLEzDP0VaJ5%2Bze3fXKZOAQ2%2ByJAXroGD8UDsEXOGdOsUeRfXnNoQw0vnkE1yh2FPME%2BYqjxEtM13va3k6TEhyxUlcHRQvCRgscwJbiFxLnyTd65IKsDEvO5aExtOhBENDbDSzKlfz3VUMbNiaLrxiSUONMxm7hYDkN%2B%2By%2B4OIi53o0s965GImUCtUKSSXwSXGHlbJNM51tjyT%2B2t%2F39l4pZjqShhD1YoJJIzybKbb%2FpYFP61%2BgDDMQfdmSChX3%2BYT6%2F%2FT8kgtZFNSeL4rlKJosyNcvnenvpGPQe%2F4TQbzcd312mmKUW%2FHd4hZxW9EazbjIByS9tRLes4RE91nhBt3zSKqdEcdnEBTK%2FJMn1NO6V1eaO8R4u4pWYYqSepMMprGeSxMkr5NUsxNv2xYL5CyL%2FDwiQtuLeTHP%2FkGqUGUEw%2FbjdQeo79Z2ukvBrZ54X8RcS5kgg7zB1pF7LCwzDsIwhfP5wwY6pgHrAMWEsQRnTjYK85FqN0cZCjRuUGJarnlGvupaGPYy1eB02izrIF2FRrm6my22Kn1W4ijpUupQSStpRothljZ8LDNx%2F5PgkvkQ8yDNVfST8pbfVqbBZi3cVLqg0XAfzPIlMQOZ3unyyPlLC6lGMSE3dxB0smv9aHYCMGOgJCB5LT2aA15vbVz0gfsJILLg3I%2BQZWSS71VXfNBylvR0BZCjNp3R45GB&X-Amz-Signature=9febaf3e777f91392e572b3ac6b3d40efa83a876119b1c95b91abac0bbecc43f&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject")
 # PreencheLogo('',"""https://prod-files-secure.s3.us-west-2.amazonaws.com/36836fd5-9cd8-8151-b581-00035c90b677/a9cbf016-27e4-4f2c-8e4c-143d1c40c9a8/Logo_WHY.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB466XSMXH2LC%2F20250721%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20250721T162859Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEMD%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJHMEUCIQDTln0q7Kw1ST985wlGGjReSZRPzWJ%2BZ%2BMe0hJQZGUcNQIgeFkKfoD0pUQNg3yF4DCbWRmW1jMuZJaeJOUZ1a6xu7gqiAQI2f%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FARAAGgw2Mzc0MjMxODM4MDUiDDAeUNKRKodRgHY3RSrcA0ldVG%2B31cWZowsbPChxdHTGlzioaqUaTNvji0khdaBGGfjTHesZnyc7gCOoy35wuwa2ZN2STBAN8t8TlzZOweRMef0OUdCEw6T5GLGO55HQ5HuLkphyhggSaN3%2FbOgLGItSWq5CZxcVFZZhh6bL%2B5EDWcG2SKcmjH8txcUww17pay4gnHFcY1xXWIuSDWQEUrkXCTKvziINMUv%2BCRrYStkuLqqNbUoS%2FtovRoQYBRW7behWnKyRSzvVEbbujhpfzTxnj%2BB36ZL6MQqs34MmTkPAXa9DfEzL7eERpCqFhIJQ6EK7GR5jDzxjhOWCKpRSshQ4Fk%2BFyTNpi8GQ9oiyfSASvpnQgYUj03zK3WMH2y9FqLKf2a3%2BQAdWj%2Fxa7SOBUoOAfEneAbYFPimkfkgp90fa%2F%2B94gjHgWcV6gjAGTLWsGOGURzszYmi7wfwgDiG8gS3YK8nbMXzYkmd5KMSg29DYxcWWjupDjm4zkGk0OIe5AVGxLp0jmHWDKsFtzNc8roABNYMxGmeoiq0ZWoigXnKlo6dzYwPiFhzvaUk3NSN0eEumJl%2Byo9q%2BEebpuwNq25EaIl%2FkcJUE3d8GIxCq4d5dLZmBmQ9h7FCaTSgMPfvGcXlq13Q0wE5Or3QIMK3O%2BcMGOqUBYrKvN4Nm9tF4lVauKbuq2ZzyjklimJQeqSlSZdiJPOv8beVqB%2BDC9Qo81ceKh81JEZSNVfFTMcIVPVx8Y3DgI1Uhz4WFg13eO%2FcCgs1DjZmxvuJWyMnJf%2FhSdB1HAArXQx3JCvYIkLO5iP7e%2BBSpJucK6UZNZGBJKjr1YSiKIwr11cZBRHZgVlRV24275Hwa%2FbteeOYcsSkZObc3oGQFDQKfmDfy&X-Amz-Signature=b0a2601218d7f63166f649601ccae6a836a3bf87210a92dba9fbd51e5e4ae5f7&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject""")

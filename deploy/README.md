@@ -11,7 +11,8 @@ uma reinstalação do servidor.
 
 O `override.conf` define `PYTHONUNBUFFERED=1`, sem o qual os `print()` (incluindo
 a mensagem/toast que o site LAKS retorna) ficam presos no buffer e **não aparecem
-no journal**.
+no journal**. Ele também é o lugar para definir `LAKS_URL` (URL base do site
+LAKS) caso seja preciso apontar o serviço para outro ambiente sem mexer no código.
 
 ## Aplicar no servidor
 
