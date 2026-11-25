@@ -72,7 +72,11 @@ def SelectVP(navegador, label, opcao, so_se_vazio=False):
     navegador.execute_script("arguments[0].scrollIntoView({block:'center'});", cont)
     cont.find_element(By.CSS_SELECTOR, ".vp-rs__control").click()
     xpath = f"//div[contains(@class, 'vp-rs__option') and normalize-space()='{opcao}']"
-    item = WebDriverWait(navegador, 15).until(EC.presence_of_element_located((By.XPATH, xpath)))
+    try:
+        item = WebDriverWait(navegador, 15).until(EC.presence_of_element_located((By.XPATH, xpath)))
+    except Exception:
+        # motivo legível pra quem chamou (antes virava TimeoutException sem mensagem → HTTP 500)
+        raise ValueError(f"a opção '{opcao}' não existe na lista '{label}' da LAKS")
     # O rodapé do diálogo (botões Voltar/Salvar) pode cobrir o menu; centraliza a
     # opção na tela antes de clicar e usa clique via JS como fallback.
     navegador.execute_script("arguments[0].scrollIntoView({block:'center'});", item)
@@ -100,3 +104,26 @@ def SalvarVP(navegador, timeout=20):
     mensagem = toast.text.strip()
     sucesso = "vp-toast--success" in (toast.get_attribute("class") or "")
     return sucesso, mensagem
+
+
+def CamposInvalidosVP(navegador):
+    """Depois de um Salvar recusado: campos que a LAKS marcou, com o aviso mostrado embaixo de cada um.
+
+    Os campos de todas as abas ficam no DOM (os das abas inativas só ficam ocultos), então uma
+    leitura só cobre o formulário inteiro. Usa textContent porque innerText ignora o que está oculto.
+    """
+    js = """
+    const limpa = t => (t || '').replace(/\\s+/g, ' ').replace(/\\*/g, '').trim();
+    const out = [];
+    document.querySelectorAll('#ModalFormAssociadoId .vp-field__error').forEach(e => {
+      const aviso = limpa(e.textContent); if (!aviso) return;
+      let box = e.parentElement, lab = null, inp = null;
+      for (let i = 0; i < 4 && box && !(lab || inp); i++) { lab = box.querySelector('label'); inp = box.querySelector('input,textarea'); if (!(lab || inp)) box = box.parentElement; }
+      out.push({campo: limpa(lab ? lab.textContent : '') || (inp ? inp.name : ''), nome: inp ? inp.name : '', valor: inp ? inp.value : '', aviso});
+    });
+    return out;
+    """
+    try:
+        return navegador.execute_script(js) or []
+    except Exception:
+        return []

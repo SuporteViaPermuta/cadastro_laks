@@ -5,14 +5,14 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from time import sleep
 from PersonalizadosAll import PreencheLogo
-from PersonalizadosVP import AbaVP, CampoVP, ValorCampoVP, SelectVP, ValorSelectVP, SalvarVP
+from PersonalizadosVP import AbaVP, CampoVP, ValorCampoVP, SelectVP, ValorSelectVP, SalvarVP, CamposInvalidosVP
 # from Awaiter import wait_file, zerobreaker
 import os
 
 # URL base do site LAKS. Pode ser sobrescrita pela variável de ambiente LAKS_URL
 # (ex.: no override do systemd) sem mexer no código. As rotas internas
 # (/franquia/cadastro-associados etc.) são as mesmas em todos os ambientes.
-LAKS_URL = os.getenv("LAKS_URL", "https://associadovp.qa.laks.net.br/").rstrip("/") + "/"
+LAKS_URL = os.getenv("LAKS_URL", "https://associadovp.laks.net.br/").rstrip("/") + "/"
 
 def BaixaTudo(
     Acesso='',
@@ -39,7 +39,8 @@ def BaixaTudo(
     numero='',
     complemento='',
     bairro='',
-    logomarca=''
+    logomarca='',
+    salvar=True
 ):
     
     # Days = os.getenv('Days') or 0
@@ -139,6 +140,9 @@ def BaixaTudo(
     # ativa para os campos dela existirem/serem visíveis.
     mensagem = ""
     sucesso = False
+    quebrou = False
+    campos_invalidos = []
+    etapa = "abrir o formulário de cadastro"
     try:
         navegador.get(f"{link}franquia/cadastro-associados")
         botao_cadastrar = WebDriverWait(navegador, 60).until(
@@ -150,6 +154,7 @@ def BaixaTudo(
         sleep(1)
 
         ### ABA: DADOS CADASTRAIS ###
+        etapa = "aba Dados cadastrais"
         AbaVP(navegador, "Dados cadastrais")
 
         # Logomarca (opcional). Erro aqui não impede o cadastro.
@@ -171,6 +176,7 @@ def BaixaTudo(
         CampoVP(navegador, "emp_produto", produtos_do_associado or "produtos")
 
         ### ABA: GESTOR E CONTATO ###
+        etapa = "aba Gestor e contato"
         AbaVP(navegador, "Gestor e contato")
         CampoVP(navegador, "emp_contatoadmin", contato_gestor)
         CampoVP(navegador, "emp_emailadmin", email_gestor)
@@ -179,6 +185,7 @@ def BaixaTudo(
         # comissao_venda_percentual / comissao_venda_valor: não preenchidos (como antes).
 
         ### ABA: ENDEREÇO ###
+        etapa = "aba Endereço"
         AbaVP(navegador, "Endereço")
         CampoVP(navegador, "len_cep", cep, apenas_digitos=True)
         # Tira o foco do CEP para disparar a busca de endereço e espera o autopreenchimento.
@@ -203,14 +210,55 @@ def BaixaTudo(
         # O toast (.vp-toast--success "Dados inseridos." / .vp-toast--danger
         # "Já existe um associado cadastrado com esse CPF/CNPJ.") é a única fonte
         # confiável de sucesso/erro - o HTTP 200 do Flask sozinho não diz nada.
+        if not salvar:
+            # Modo simulação: preenche tudo, lê os campos de volta e NÃO salva.
+            campos = {
+                "cpf_ou_cnpj": ValorCampoVP(navegador, "emp_cpfcnpj"),
+                "razao_social": ValorCampoVP(navegador, "emp_razaosocial"),
+                "nome_fantasia": ValorCampoVP(navegador, "emp_nomefantasia"),
+                "descritivo_do_associado": ValorCampoVP(navegador, "emp_descritivo"),
+                "produtos_do_associado": ValorCampoVP(navegador, "emp_produto"),
+                "contato_gestor": ValorCampoVP(navegador, "emp_contatoadmin"),
+                "email_gestor": ValorCampoVP(navegador, "emp_emailadmin"),
+                "telefone_gestor": ValorCampoVP(navegador, "emp_telefoneadmin"),
+                "cep": ValorCampoVP(navegador, "len_cep"),
+                "estado": ValorSelectVP(navegador, "Estado"),
+                "cidade": ValorSelectVP(navegador, "Cidade"),
+                "logradouro": ValorCampoVP(navegador, "len_logradouro"),
+                "numero": ValorCampoVP(navegador, "len_numero"),
+                "complemento": ValorCampoVP(navegador, "len_complemento"),
+                "bairro": ValorCampoVP(navegador, "len_bairro"),
+            }
+            AbaVP(navegador, "Dados cadastrais")
+            campos["situacao"] = ValorSelectVP(navegador, "Situação")
+            campos["segmento"] = ValorSelectVP(navegador, "Segmento")
+            print(f"[BaixaTudo] simulacao (sem salvar) em {link}: {campos}", flush=True)
+            return {"sucesso": True, "mensagem": "Simulação: formulário preenchido, não foi salvo.", "campos": campos}
+
+        etapa = "salvar"
         sucesso, mensagem = SalvarVP(navegador)
+        if not sucesso:
+            campos_invalidos = CamposInvalidosVP(navegador)
+    except Exception as e:
+        # Antes a exceção subia pro Flask e virava HTTP 500 em HTML, sem motivo. Agora volta o passo e o porquê.
+        quebrou = True
+        detalhe = (str(e).strip().splitlines() or [""])[0].replace("Message:", "").strip() or type(e).__name__
+        mensagem = f"O robô parou em '{etapa}': {detalhe}"
+        if etapa == "salvar":
+            mensagem += " (o Salvar foi clicado: confira na LAKS se o cadastro entrou)"
     finally:
         sleep(1)
         navegador.quit()
 
-    print(f"[BaixaTudo] sucesso={sucesso} | mensagem={mensagem!r}", flush=True)
+    print(f"[BaixaTudo] sucesso={sucesso} | mensagem={mensagem!r} | etapa={etapa!r} | campos_invalidos={campos_invalidos}", flush=True)
 
-    return {"sucesso": sucesso, "mensagem": mensagem or "Nenhuma mensagem retornada pelo site."}
+    return {
+        "sucesso": sucesso,
+        "mensagem": mensagem or "Nenhuma mensagem retornada pelo site.",
+        "quebrou": quebrou,
+        "etapa": etapa,
+        "campos_invalidos": campos_invalidos,
+    }
 
 
 # CHAMADA:
