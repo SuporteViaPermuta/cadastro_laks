@@ -8,6 +8,7 @@ e o resultado do salvar aparece num toast `.vp-toast--success` / `.vp-toast--dan
 """
 import re
 from selenium.webdriver.common.by import By
+from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from time import sleep
@@ -96,13 +97,24 @@ def SalvarVP(navegador, timeout=20):
     navegador.execute_script("arguments[0].scrollIntoView({block:'center'});", botao)
     botao.click()
 
-    def _toast_visivel(d):
-        toasts = [t for t in d.find_elements(By.CSS_SELECTOR, ".vp-toast") if t.is_displayed() and t.text.strip()]
-        return toasts[0] if toasts else False
+    # O aviso do site (toast) aparece e some sozinho, e a tela se redesenha depois de salvar. Ler o texto e a
+    # classe DENTRO da espera, de uma vez, e tratar elemento que sumiu no meio (stale) como \"ainda nao deu pra
+    # ler\": antes, se o toast era redesenhado entre achar e ler, o robo quebrava com \"stale element reference\"
+    # DEPOIS de ter clicado em Salvar, sem dizer se o cadastro tinha entrado (caso Puerta, 26/11/2026).
+    def _toast_lido(d):
+        for t in d.find_elements(By.CSS_SELECTOR, ".vp-toast"):
+            try:
+                if not t.is_displayed():
+                    continue
+                texto = t.text.strip()
+                if texto:
+                    return (texto, t.get_attribute("class") or "")
+            except StaleElementReferenceException:
+                continue
+        return False
 
-    toast = WebDriverWait(navegador, timeout).until(_toast_visivel)
-    mensagem = toast.text.strip()
-    sucesso = "vp-toast--success" in (toast.get_attribute("class") or "")
+    mensagem, classe = WebDriverWait(navegador, timeout, ignored_exceptions=(StaleElementReferenceException,)).until(_toast_lido)
+    sucesso = "vp-toast--success" in classe
     return sucesso, mensagem
 
 
